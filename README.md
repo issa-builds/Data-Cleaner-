@@ -9,12 +9,19 @@ Turns a messy customer spreadsheet into a clean one, and tells you exactly what 
 ## Features
 
 - Phones in any shape (`0712...`, `712...`, `+254 712...`, `(0712) 345678`) become `+254712345678`. Numbers that can't be valid are cleared and listed for review.
+
 - Mixed date formats become real Excel dates in `YYYY-MM-DD`. That includes text dates, Excel serial numbers and day-first slash dates.
+
 - Names are trimmed and fixed to proper case. "Njeri, Mary" becomes "Mary Njeri". Mixed-case names like McDonald are left alone.
+
 - City spellings (`nbi`, `NRB`, `nairobi `) collapse to one name.
+
 - Spend such as `KES 12,500` or `Ksh. 15,200` becomes a plain number.
+
 - Duplicates are merged by email, or by phone plus name. The most complete row is kept and gaps are filled from the others.
+
 - A shared phone with different names is not merged. It goes on the review list instead.
+
 - Every change is logged with its source row, the before value and the after value.
 
 ![Change report summary](docs/report.png)
@@ -69,7 +76,9 @@ The sample file has 30 rows. The run gives 24 clean rows, 63 cells changed and 9
 ## Decisions worth knowing
 
 - Invalid emails and phones are cleared in the clean file, but the original value stays on the Needs Review sheet. Nothing is lost and nothing wrong gets mail-merged.
+
 - Phones are stored as text so Excel never drops the plus sign.
+
 - Unknown cities are kept as typed. Add new spellings in `CITY_ALIASES` in `cleaner/normalizers.py`.
 
 ## Tests
