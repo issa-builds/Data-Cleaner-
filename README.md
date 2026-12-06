@@ -29,7 +29,7 @@ Turns a messy customer spreadsheet into a clean one, and tells you exactly what 
 ## Install and run
 
 ```bash
-git clone https://github.com/YOUR-USERNAME/data-cleaner.git
+git clone https://github.com/issa-builds/data-cleaner.git
 cd data-cleaner
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
@@ -72,6 +72,44 @@ The change report `output/messy_customers_change_report.xlsx` has four sheets:
 - **Needs Review:** ambiguous dates, invalid emails or phones, unknown cities and shared phone numbers.
 
 The sample file has 30 rows. The run gives 24 clean rows, 63 cells changed and 9 items for a human to check.
+
+## Starting from a PDF
+
+If the data is in a text-based PDF (you can highlight the words), extract the table first:
+
+```bash
+python pdf_to_csv.py yourfile.pdf --clean
+```
+
+This pulls the table out of every page and joins the pages into one CSV. It drops the repeated header rows and any note lines under the table, and it repairs emails and names that wrapped inside their cells. Then it runs the cleaner on the result. Tables with no grid lines work too.
+
+Scanned PDFs are pictures, so there is no text to read. The tool says so and stops. They need OCR first, and OCR output should always be checked by eye.
+
+`python make_messy_pdf.py` builds a sample PDF to try it on.
+
+Limits: a row that splits across a page break and merged cells will not extract correctly.
+
+## Where the results go
+
+Each run asks which file to clean and what to call the job, then saves everything in its own folder.
+Nothing is ever overwritten. If the name is already used, the new job becomes `name_2`, then `name_3`.
+
+```
+output/
+  job_history.csv                  one line per job
+  acme-march/
+    acme-march_clean.xlsx
+    acme-march_change_report.xlsx
+    acme-march_original.csv        the client's file, kept as received
+  acme-march_2/                    same name used again
+```
+
+To skip the questions, pass a name: `python clean.py client.csv --name acme-march`.
+
+Client files can be Excel or CSV. CSVs saved by Excel on Windows (accents, semicolons) are handled.
+Columns the cleaner does not know, such as a client ID or notes, are carried through untouched.
+If a file's headers are not recognised, the error lists the headers it found. Add them to
+`HEADER_ALIASES` in `cleaner/pipeline.py`.
 
 ## Decisions worth knowing
 

@@ -55,12 +55,15 @@ def _map_columns(df: pd.DataFrame) -> dict:
             if key in aliases and fld not in found:
                 found[fld] = col
     if not found:
-        raise ValueError("No recognisable columns. Expected headers like Customer Name, Email, Phone, City, Signup Date.")
+        raise ValueError("No recognisable columns. The file has: " + ", ".join(str(c) for c in df.columns)
+                         + ". Expected headers like Customer Name, Email, Phone, City, Signup Date. "
+                         "Add this file's header names to HEADER_ALIASES in cleaner/pipeline.py.")
     return found
 
 
 def clean_dataframe(raw: pd.DataFrame, dayfirst: bool = True) -> Result:
     cols = _map_columns(raw)
+    extra_cols = [c for c in raw.columns if c not in cols.values()]  # IDs, notes: carried through untouched
     changes, review, records = [], [], []
     blank_rows = 0
 
@@ -76,7 +79,7 @@ def clean_dataframe(raw: pd.DataFrame, dayfirst: bool = True) -> Result:
             continue
 
         before = {f: row.get(cols[f]) if f in cols else None for f in FIELDS}
-        rec = {"row": xl_row}
+        rec = {"row": xl_row, "extras": {c: None if is_blank(row.get(c)) else row.get(c) for c in extra_cols}}
 
         rec["name"] = normalize_name(before["name"])
         rec["email"], problem = normalize_email(before["email"])
@@ -113,9 +116,13 @@ def clean_dataframe(raw: pd.DataFrame, dayfirst: bool = True) -> Result:
         records.append(rec)
 
     survivors, duplicates = _merge_duplicates(records, changes, review)
+
+    def out_name(col):  # an extra column that happens to share a name with one of ours must not overwrite it
+        return f"{col} (original)" if str(col) in LABELS.values() else str(col)
+
     clean = pd.DataFrame(
-        [{LABELS[f]: r[f] for f in FIELDS} for r in survivors],
-        columns=[LABELS[f] for f in FIELDS],
+        [{**{LABELS[f]: r[f] for f in FIELDS}, **{out_name(c): v for c, v in r["extras"].items()}} for r in survivors],
+        columns=[LABELS[f] for f in FIELDS] + [out_name(c) for c in extra_cols],
     )
     by_rule = Counter(c["rule"] for c in changes if c["column"] != "(whole row)")
     stats = {
@@ -192,6 +199,15 @@ def _merge_duplicates(records, changes, review):
                                     "after": _text(other[f]), "rule": f"Filled from duplicate row {other['row']}"})
                 elif other[f] is not None and _text(other[f]).lower() != _text(kept[f]).lower():
                     conflicts.append(f"{LABELS[f]}: kept {_text(kept[f])}, dropped {_text(other[f])}")
+            for col, value in other["extras"].items():
+                mine = kept["extras"].get(col)
+                if mine is None and value is not None:
+                    kept["extras"][col] = value
+                    filled_fields.append(str(col))
+                    changes.append({"row": kept["row"], "column": str(col), "before": "", "after": _text(value),
+                                    "rule": f"Filled from duplicate row {other['row']}"})
+                elif value is not None and _text(value).lower() != _text(mine).lower():
+                    conflicts.append(f"{col}: kept {_text(mine)}, dropped {_text(value)}")
             duplicates.append({
                 "kept_row": kept["row"], "removed_row": other["row"],
                 "matched_on": ", ".join(reasons) or "linked through another duplicate",
